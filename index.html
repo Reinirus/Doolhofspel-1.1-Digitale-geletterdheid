@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doolhof Digitale Geletterdheid - Versie 2</title>
+  <style>
+    :root {
+      --bg1: #050816;
+      --bg2: #0f172a;
+      --panel: rgba(15, 23, 42, 0.95);
+      --panel-2: #172033;
+      --line: #334155;
+      --text: #e5eefb;
+      --muted: #93a4bf;
+      --player: #facc15;
+      --player-glow: rgba(250, 204, 21, 0.35);
+      --wall: #475569;
+      --floor: #09111f;
+      --task: #38bdf8;
+      --task-glow: rgba(56, 189, 248, 0.32);
+      --done: #7c3aed;
+      --exit: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --good: #22c55e;
+      --accent: #f97316;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(249,115,22,0.12), transparent 26%),
+        radial-gradient(circle at top right, rgba(56,189,248,0.12), transparent 24%),
+        linear-gradient(180deg, var(--bg1), var(--bg2));
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    .hero, .main {
+      display: grid;
+      gap: 16px;
+    }
+
+    .hero { grid-template-columns: 1.25fr 1fr; margin-bottom: 16px; }
+    .main { grid-template-columns: minmax(340px, 860px) 1fr; align-items: start; }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: 30px; margin-bottom: 8px; }
+    h2 { font-size: 21px; margin-bottom: 10px; }
+    h3 { font-size: 16px; margin-bottom: 8px; color: #7dd3fc; }
+    .muted { color: var(--muted); }
+    .small { font-size: 14px; }
+
+    .danger-line {
+      display: inline-block;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.12);
+      color: #fecaca;
+      border: 1px solid rgba(239, 68, 68, 0.26);
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .15s ease, opacity .15s ease, box-shadow .2s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+
+    .btn-primary { background: var(--accent); color: #fff7ed; }
+    .btn-secondary { background: var(--task); color: #082f49; }
+    .btn-dark { background: #374151; color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-option {
+      width: 100%;
+      text-align: left;
+      background: #162235;
+      color: var(--text);
+      border: 1px solid #314156;
+      margin-bottom: 10px;
+    }
+    .btn-option:hover { background: #1d2c43; box-shadow: 0 0 0 1px rgba(125,211,252,0.15); }
+
+    .maze-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: auto;
+      padding-bottom: 4px;
+    }
+
+    #maze {
+      display: grid;
+      gap: 2px;
+      background: #07101d;
+      border: 1px solid var(--line);
+      padding: 10px;
+      border-radius: 16px;
+      width: fit-content;
+      margin: 0 auto;
+      box-shadow: inset 0 0 30px rgba(0,0,0,0.25);
+    }
+
+    .cell {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      user-select: none;
+      position: relative;
+    }
+
+    .wall { background: linear-gradient(180deg, #64748b, #475569); }
+    .floor { background: var(--floor); border: 1px solid rgba(255,255,255,0.03); }
+    .player {
+      background: radial-gradient(circle at 35% 35%, #fde68a, var(--player));
+      color: black;
+      font-weight: 900;
+      box-shadow: 0 0 14px var(--player-glow);
+    }
+    .exit {
+      background: linear-gradient(180deg, #4ade80, var(--exit));
+      color: #052e16;
+      font-weight: 900;
+      box-shadow: 0 0 16px rgba(34,197,94,0.28);
+      animation: pulseExit 1.5s infinite;
+    }
+    .task {
+      background: linear-gradient(180deg, #7dd3fc, var(--task));
+      color: #082f49;
+      font-weight: 900;
+      box-shadow: 0 0 12px var(--task-glow);
+      animation: pulseTask 1.8s infinite;
+    }
+    .done {
+      background: linear-gradient(180deg, #a78bfa, var(--done));
+      color: white;
+      font-weight: 900;
+    }
+
+    @keyframes pulseTask {
+      0%,100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    @keyframes pulseExit {
+      0%,100% { box-shadow: 0 0 10px rgba(34,197,94,0.2); }
+      50% { box-shadow: 0 0 18px rgba(34,197,94,0.45); }
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .stat-label { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+    .stat-value { font-size: 25px; font-weight: 900; }
+
+    .legend, .tips { display: grid; gap: 8px; }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+    }
+    .swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+      flex: 0 0 auto;
+    }
+
+    .route-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(249,115,22,0.08);
+      border: 1px solid rgba(249,115,22,0.22);
+    }
+
+    .tips p { margin: 0; }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.86);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .overlay.show { display: flex; }
+
+    .modal {
+      width: min(820px, 96vw);
+      max-height: 90vh;
+      overflow: auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+    }
+
+    .question-tag {
+      display: inline-block;
+      padding: 6px 10px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 999px;
+      font-size: 13px;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .feedback {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      font-weight: 700;
+      display: none;
+      line-height: 1.45;
+    }
+    .feedback.ok { background: rgba(34, 197, 94, 0.14); color: #86efac; display: block; }
+    .feedback.bad { background: rgba(239, 68, 68, 0.14); color: #fecaca; display: block; }
+
+    .pill {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-weight: 800;
+      font-size: 14px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      margin-right: 6px;
+      margin-bottom: 8px;
+    }
+
+    .score-line {
+      font-size: 18px;
+      font-weight: 900;
+      margin: 10px 0;
+    }
+
+    .fireworks {
+      font-size: 30px;
+      letter-spacing: 6px;
+      text-align: center;
+      margin: 14px 0;
+      animation: pulseTask 1s infinite;
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 980px) {
+      .hero, .main { grid-template-columns: 1fr; }
+      .cell { width: 24px; height: 24px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="hero">
+      <section class="panel">
+        <div class="danger-line">Versie 2 • spannender • meer vragen • meer routes</div>
+        <h1>Doolhof Digitale Geletterdheid</h1>
+        <p class="muted">Loop door het doolhof, kies slim je route en los opdrachten op over computervaardigheden, Word, mediawijsheid en digitale geletterdheid. Je kunt niet overal tegelijk langs. Daarom telt niet alleen snelheid, maar vooral slim spelen.</p>
+        <div class="controls">
+          <button class="btn-primary" id="startBtn">Start opnieuw</button>
+          <button class="btn-secondary" id="helpBtn">Uitleg</button>
+          <button class="btn-dark" id="showTasksBtn">Bekijk thema's</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Spelregel</h2>
+        <p><strong>Doel:</strong> haal de uitgang met zo weinig mogelijk fouten.</p>
+        <div class="tips">
+          <p>• Beweeg met pijltjes of W A S D.</p>
+          <p>• Blauwe vakjes geven opdrachten.</p>
+          <p>• Paarse vakjes zijn afgeronde opdrachten.</p>
+          <p>• Groene uitgang = ontsnappen uit het doolhof.</p>
+          <p>• Niet iedere route is even kort of even slim.</p>
+        </div>
+        <div class="route-box">
+          <strong>Wedstrijdidee voor de klas:</strong>
+          <div class="small muted" style="margin-top:6px;">Iedere leerling speelt alleen. Daarna vergelijk je fouten, tijd en afgeronde opdrachten. De beste score is: uitgang gehaald met weinig fouten.</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="main">
+      <section class="panel">
+        <div class="maze-wrap">
+          <div id="maze" aria-label="doolhof"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-label">Fouten</div>
+            <div class="stat-value" id="mistakesValue">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Opdrachten klaar</div>
+            <div class="stat-value" id="doneValue">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Totaal opdrachten</div>
+            <div class="stat-value" id="totalValue">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Tijd</div>
+            <div class="stat-value" id="timeValue">00:00</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Status</div>
+            <div class="stat-value" id="statusValue">Spelen</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Spelniveau</div>
+            <div class="stat-value" id="levelValue">V2</div>
+          </div>
+        </div>
+
+        <h3>Legenda</h3>
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background: var(--player)"></span> Jij</div>
+          <div class="legend-item"><span class="swatch" style="background: var(--task)"></span> Opdracht</div>
+          <div class="legend-item"><span class="swatch" style="background: var(--done)"></span> Klaar</div>
+          <div class="legend-item"><span class="swatch" style="background: var(--exit)"></span> Uitgang</div>
+          <div class="legend-item"><span class="swatch" style="background: var(--wall)"></span> Muur</div>
+        </div>
+
+        <p class="footer-note">Deze versie heeft een groter doolhof, 24 vragen, timer, spannender eindscherm en meer routekeuze. Daardoor voelt het minder als een gewone quiz en meer als een echt spel.</p>
+      </section>
+    </div>
+  </div>
+
+  <div class="overlay" id="questionOverlay">
+    <div class="modal">
+      <div class="question-tag" id="questionCategory">Categorie</div>
+      <h2 id="questionTitle">Vraag</h2>
+      <p id="questionText"></p>
+      <div id="answersWrap"></div>
+      <div id="feedbackBox" class="feedback"></div>
+      <div class="controls">
+        <button class="btn-dark" id="closeQuestionBtn" style="display:none;">Verder</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="infoOverlay">
+    <div class="modal" id="infoContent"></div>
+  </div>
+
+  <script>
+    const mazeMap = [
+      '#########################',
+      '#S..T....#....T...#....E#',
+      '#.####.#.#.######.#.##.##',
+      '#...#..#...#....#...#...#',
+      '###.#.#####.#.T.#####.#.#',
+      '#...#.....#.#.#.....#.#.#',
+      '#.#####.#.#.#.#####.#.#.#',
+      '#.#..T..#.#...#...#...#.#',
+      '#.#.#####.#####.#.#####.#',
+      '#...#...#...T...#.....#.#',
+      '###.#.#.#########.###.#.#',
+      '#...#.#.....#.....#T..#.#',
+      '#.###.#####.#.#####.###.#',
+      '#.#T..#...#.#.....#...#.#',
+      '#.#.###.#.#.#####.###.#.#',
+      '#.#.....#...#..T#...#...#',
+      '#.#######.###.#.###.###.#',
+      '#...T.....#...#...#..T#.#',
+      '#.#######.#.#####.###.#.#',
+      '#.....#...#...T...#...#.#',
+      '#########################'
+    ];
+
+    const questions = [
+      {
+        category: 'Computervaardigheden',
+        title: 'Bestand opslaan',
+        text: 'Je hebt in Word een tekst gemaakt. Wat is de beste stap om te zorgen dat je werk niet verdwijnt?',
+        options: ['Laptop dichtklappen', 'Op Opslaan klikken of Ctrl + S gebruiken', 'Scherm helderder zetten', 'Het document naar beneden scrollen'],
+        correct: 1,
+        explanation: 'Opslaan doe je met de knop Opslaan of met Ctrl + S. Dan blijft je werk bewaard.'
+      },
+      {
+        category: 'Word',
+        title: 'Tekst vet maken',
+        text: 'Je wilt een titel extra laten opvallen in Word. Welke functie gebruik je?',
+        options: ['Vet', 'Vernieuwen', 'Afdrukken', 'Zoeken'],
+        correct: 0,
+        explanation: 'Met Vet maak je tekst dikker en beter zichtbaar.'
+      },
+      {
+        category: 'Mediawijsheid',
+        title: 'Verdacht bericht',
+        text: 'Je krijgt een appje: “Klik snel, anders wordt je account geblokkeerd.” Wat is slim?',
+        options: ['Meteen klikken', 'Je wachtwoord terugsturen', 'Eerst controleren van wie het bericht komt', 'Het doorsturen naar iedereen'],
+        correct: 2,
+        explanation: 'Nepberichten zetten vaak druk. Eerst controleren is slim.'
+      },
+      {
+        category: 'Digitale geletterdheid',
+        title: 'Sterk wachtwoord',
+        text: 'Welk wachtwoord is het sterkst?',
+        options: ['12345678', 'Welkom123', 'School2026', 'Maan!Fiets7#Boom'],
+        correct: 3,
+        explanation: 'Een sterk wachtwoord is lang en gebruikt verschillende tekens.'
+      },
+      {
+        category: 'Computervaardigheden',
+        title: 'Kopiëren en plakken',
+        text: 'Welke toetscombinatie hoort bij kopiëren en plakken?',
+        options: ['Ctrl + C en Ctrl + V', 'Ctrl + P en Ctrl + Z', 'Ctrl + B en Ctrl + U', 'Ctrl + A en Delete'],
+        correct: 0,
+        explanation: 'Ctrl + C is kopiëren en Ctrl + V is plakken.'
+      },
+      {
+        category: 'Word',
+        title: 'Afbeelding invoegen',
+        text: 'Je maakt een folder in Word. Waar voeg je meestal een foto toe?',
+        options: ['Bij Invoegen', 'Bij Controleren', 'Bij Bestand sluiten', 'Bij Help'],
+        correct: 0,
+        explanation: 'Foto’s voeg je meestal toe via Invoegen.'
+      },
+      {
+        category: 'Mediawijsheid',
+        title: 'Nepnieuws checken',
+        text: 'Wat helpt het best om te controleren of nieuws klopt?',
+        options: ['Alleen de titel lezen', 'Kijken of meerdere betrouwbare bronnen hetzelfde melden', 'Alleen reageren met een emoji', 'Meteen delen'],
+        correct: 1,
+        explanation: 'Vergelijken met meerdere betrouwbare bronnen helpt tegen nepnieuws.'
+      },
+      {
+        category: 'Digitale geletterdheid',
+        title: 'Foto van iemand online',
+        text: 'Je wilt een foto van een klasgenoot posten. Wat doe je eerst?',
+        options: ['Gewoon plaatsen', 'Eerst toestemming vragen', 'Naam erbij zetten', 'Iedereen taggen'],
+        correct: 1,
+        explanation: 'Eerst toestemming vragen is netjes en veilig.'
+      },
+      {
+        category: 'Computervaardigheden',
+        title: 'Map terugvinden',
+        text: 'Je bent je document kwijt. Wat helpt het meest?',
+        options: ['Laptop uitzetten', 'Bestandsnaam of map zoeken', 'Nieuwe muis pakken', 'Het document opnieuw typen'],
+        correct: 1,
+        explanation: 'Zoeken op bestandsnaam of map is de slimste stap.'
+      },
+      {
+        category: 'Word',
+        title: 'Nieuwe regel',
+        text: 'Welke toets gebruik je meestal om naar een nieuwe regel te gaan?',
+        options: ['Shift', 'Tab', 'Enter', 'Alt'],
+        correct: 2,
+        explanation: 'Met Enter ga je naar een nieuwe regel.'
+      },
+      {
+        category: 'Mediawijsheid',
+        title: 'Onbekende link',
+        text: 'Iemand die je niet kent stuurt een link. Wat is slim?',
+        options: ['Direct openen', 'Eerst kijken of je de afzender vertrouwt', 'Je bankgegevens invullen', 'De link doorsturen'],
+        correct: 1,
+        explanation: 'Open niet zomaar links van onbekenden. Controleer eerst de afzender.'
+      },
+      {
+        category: 'Digitale geletterdheid',
+        title: 'Update',
+        text: 'Waarom zijn updates op een laptop of telefoon belangrijk?',
+        options: ['Alleen voor andere kleuren', 'Ze maken het apparaat zwaarder', 'Ze kunnen fouten en beveiligingsproblemen oplossen', 'Ze zijn nooit nodig'],
+        correct: 2,
+        explanation: 'Updates verbeteren vaak veiligheid en lossen problemen op.'
+      },
+      {
+        category: 'Computervaardigheden',
+        title: 'Printen',
+        text: 'Welke sneltoets hoort vaak bij printen?',
+        options: ['Ctrl + P', 'Ctrl + O', 'Ctrl + L', 'Ctrl + J'],
+        correct: 0,
+        explanation: 'Ctrl + P opent meestal het printvenster.'
+      },
+      {
+        category: 'Word',
+        title: 'Tekst centreren',
+        text: 'Je wilt een titel in het midden van de pagina zetten. Welke optie zoek je?',
+        options: ['Centreren', 'Verwijderen', 'Knippen', 'Sorteren'],
+        correct: 0,
+        explanation: 'Met Centreren plaats je de tekst in het midden.'
+      },
+      {
+        category: 'Mediawijsheid',
+        title: 'Online pesten',
+        text: 'Je ziet in een groepsapp dat iemand wordt uitgelachen. Wat is het best?',
+        options: ['Meedoen voor de grap', 'Screenshot delen in andere groepen', 'Niet meedoen en hulp vragen aan een volwassene of docent', 'De groep helemaal negeren'],
+        correct: 2,
+        explanation: 'Niet meedoen en hulp vragen is een veilige en sterke keuze.'
+      },
+      {
+        category: 'Digitale geletterdheid',
+        title: 'Persoonlijke gegevens',
+        text: 'Welke informatie zet je beter niet zomaar openbaar online?',
+        options: ['Je favoriete kleur', 'Je volledige adres en telefoonnummer', 'Je hobby', 'De naam van je huisdier'],
+        correct: 1,
+        explanation: 'Adres en telefoonnummer zijn persoonlijke gegevens. Wees daar voorzichtig mee.'
+      },
+      {
+        category: 'Computervaardigheden',
+        title: 'Inloggen',
+        text: 'Wat is veiliger bij inloggen op school?',
+        options: ['Je wachtwoord delen met een vriend', 'Een sterk wachtwoord geheim houden', 'Je account open laten staan', 'Je wachtwoord op tafel leggen'],
+        correct: 1,
+        explanation: 'Houd je wachtwoord geheim en gebruik een sterk wachtwoord.'
+      },
+      {
+        category: 'Word',
+        title: 'Spellingscontrole',
+        text: 'Je wilt kijken of een tekst fouten bevat. Welke functie helpt daarbij?',
+        options: ['Spellingscontrole of Controleren', 'Afdrukvoorbeeld', 'Invoegen tabel', 'Zoomen'],
+        correct: 0,
+        explanation: 'Met spellingscontrole kun je fouten sneller vinden.'
+      },
+      {
+        category: 'Mediawijsheid',
+        title: 'Profiel echt of nep',
+        text: 'Wat kan een teken zijn dat een online profiel nep is?',
+        options: ['Er staat een profielfoto op', 'Het profiel heeft weinig echte informatie en vreemde berichten', 'De naam is kort', 'Het profiel volgt mensen'],
+        correct: 1,
+        explanation: 'Weinig echte info en vreemde berichten kunnen wijzen op een nepaccount.'
+      },
+      {
+        category: 'Digitale geletterdheid',
+        title: 'Zoek slim',
+        text: 'Je zoekt informatie voor school. Wat werkt het best?',
+        options: ['Alleen het eerste resultaat geloven', 'Zoekwoorden goed kiezen en bronnen vergelijken', 'Alleen filmpjes kijken zonder check', 'Kiezen wat het kortst is'],
+        correct: 1,
+        explanation: 'Slim zoeken doe je met goede zoekwoorden en door bronnen te vergelijken.'
+      },
+      {
+        category: 'Computervaardigheden',
+        title: 'USB-stick veilig verwijderen',
+        text: 'Waarom is het slim een USB-stick veilig te verwijderen?',
+        options: ['Dan gaat de laptop harder', 'Dan verklein je de kans op beschadigde bestanden', 'Dan wordt het scherm groter', 'Dat is alleen voor docenten'],
+        correct: 1,
+        explanation: 'Veilig verwijderen verkleint de kans op fouten of beschadigde bestanden.'
+      },
+      {
+        category: 'Word',
+        title: 'Lettergrootte',
+        text: 'Je tekst is te klein. Waar kijk je dan vaak naar?',
+        options: ['Lettertype of lettergrootte', 'Wifi-instellingen', 'Volume', 'Printerkleur'],
+        correct: 0,
+        explanation: 'Lettergrootte pas je aan bij lettertype-instellingen.'
+      },
+      {
+        category: 'Mediawijsheid',
+        title: 'Foto bewerken',
+        text: 'Iemand plaatst een zwaar bewerkte foto alsof die echt is. Welke vaardigheid helpt om daar kritisch naar te kijken?',
+        options: ['Mediawijsheid', 'Typen', 'Printen', 'Rekenen'],
+        correct: 0,
+        explanation: 'Mediawijsheid helpt je kritisch te kijken naar wat je online ziet.'
+      },
+      {
+        category: 'Digitale geletterdheid',
+        title: 'Phishing',
+        text: 'Wat is phishing?',
+        options: ['Een manier van vissen', 'Een nepbericht om gegevens of wachtwoorden te stelen', 'Een type laptop', 'Een update van Word'],
+        correct: 1,
+        explanation: 'Phishing is een nepbericht waarmee iemand je gegevens probeert te stelen.'
+      }
+    ];
+
+    const mazeEl = document.getElementById('maze');
+    const mistakesValue = document.getElementById('mistakesValue');
+    const doneValue = document.getElementById('doneValue');
+    const totalValue = document.getElementById('totalValue');
+    const statusValue = document.getElementById('statusValue');
+    const timeValue = document.getElementById('timeValue');
+
+    const questionOverlay = document.getElementById('questionOverlay');
+    const questionCategory = document.getElementById('questionCategory');
+    const questionTitle = document.getElementById('questionTitle');
+    const questionText = document.getElementById('questionText');
+    const answersWrap = document.getElementById('answersWrap');
+    const feedbackBox = document.getElementById('feedbackBox');
+    const closeQuestionBtn = document.getElementById('closeQuestionBtn');
+
+    const infoOverlay = document.getElementById('infoOverlay');
+    const infoContent = document.getElementById('infoContent');
+
+    let grid = [];
+    let player = { x: 1, y: 1 };
+    let start = { x: 1, y: 1 };
+    let exit = { x: 1, y: 1 };
+    let taskTiles = [];
+    let completedTasks = new Set();
+    let mistakes = 0;
+    let activeTaskIndex = null;
+    let lockMovement = false;
+    let gameFinished = false;
+    let startTime = 0;
+    let timerId = null;
+    let elapsedSeconds = 0;
+
+    function formatTime(totalSeconds) {
+      const min = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+      const sec = String(totalSeconds % 60).padStart(2, '0');
+      return `${min}:${sec}`;
+    }
+
+    function startTimer() {
+      clearInterval(timerId);
+      startTime = Date.now();
+      elapsedSeconds = 0;
+      timeValue.textContent = '00:00';
+      timerId = setInterval(() => {
+        if (gameFinished) return;
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        timeValue.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function initGame() {
+      grid = mazeMap.map(row => row.split(''));
+      taskTiles = [];
+      completedTasks = new Set();
+      mistakes = 0;
+      gameFinished = false;
+      lockMovement = false;
+      clearInterval(timerId);
+
+      for (let y = 0; y < grid.length; y++) {
+        for (let x = 0; x < grid[y].length; x++) {
+          const cell = grid[y][x];
+          if (cell === 'S') {
+            start = { x, y };
+            player = { x, y };
+            grid[y][x] = '.';
+          }
+          if (cell === 'E') {
+            exit = { x, y };
+            grid[y][x] = 'E';
+          }
+          if (cell === 'T') {
+            taskTiles.push({ x, y });
+          }
+        }
+      }
+
+      totalValue.textContent = taskTiles.length;
+      updateStats();
+      renderMaze();
+      startTimer();
+    }
+
+    function renderMaze() {
+      mazeEl.innerHTML = '';
+      const cellSize = window.innerWidth <= 980 ? 24 : 28;
+      mazeEl.style.gridTemplateColumns = `repeat(${grid[0].length}, ${cellSize}px)`;
+
+      for (let y = 0; y < grid.length; y++) {
+        for (let x = 0; x < grid[y].length; x++) {
+          const div = document.createElement('div');
+          div.className = 'cell';
+          const raw = grid[y][x];
+          const key = `${x},${y}`;
+
+          if (player.x === x && player.y === y) {
+            div.classList.add('player');
+            div.textContent = '😎';
+          } else if (raw === '#') {
+            div.classList.add('wall');
+          } else if (x === exit.x && y === exit.y) {
+            div.classList.add('exit');
+            div.textContent = '⮕';
+          } else if (raw === 'T' && completedTasks.has(key)) {
+            div.classList.add('done');
+            div.textContent = '✓';
+          } else if (raw === 'T') {
+            div.classList.add('task');
+            div.textContent = '?';
+          } else {
+            div.classList.add('floor');
+          }
+
+          mazeEl.appendChild(div);
+        }
+      }
+    }
+
+    function updateStats() {
+      mistakesValue.textContent = mistakes;
+      doneValue.textContent = completedTasks.size;
+      statusValue.textContent = gameFinished ? 'Klaar' : 'Spelen';
+    }
+
+    function move(dx, dy) {
+      if (lockMovement || gameFinished) return;
+      const nx = player.x + dx;
+      const ny = player.y + dy;
+      if (!grid[ny] || !grid[ny][nx]) return;
+      if (grid[ny][nx] === '#') return;
+
+      player.x = nx;
+      player.y = ny;
+      renderMaze();
+      checkTile();
+    }
+
+    function checkTile() {
+      const cell = grid[player.y][player.x];
+      const key = `${player.x},${player.y}`;
+
+      if (player.x === exit.x && player.y === exit.y) {
+        finishGame();
+        return;
+      }
+
+      if (cell === 'T' && !completedTasks.has(key)) {
+        openQuestionForTile(player.x, player.y);
+      }
+    }
+
+    function openQuestionForTile(x, y) {
+      lockMovement = true;
+      const taskIndex = taskTiles.findIndex(t => t.x === x && t.y === y);
+      activeTaskIndex = taskIndex;
+      const q = questions[taskIndex % questions.length];
+
+      questionCategory.textContent = q.category;
+      questionTitle.textContent = q.title;
+      questionText.textContent = q.text;
+      answersWrap.innerHTML = '';
+      feedbackBox.className = 'feedback';
+      feedbackBox.textContent = '';
+      closeQuestionBtn.style.display = 'none';
+
+      q.options.forEach((option, index) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-option';
+        btn.textContent = `${String.fromCharCode(65 + index)}. ${option}`;
+        btn.addEventListener('click', () => handleAnswer(index, q));
+        answersWrap.appendChild(btn);
+      });
+
+      questionOverlay.classList.add('show');
+    }
+
+    function handleAnswer(chosen, q) {
+      const buttons = answersWrap.querySelectorAll('button');
+      buttons.forEach(btn => btn.disabled = true);
+
+      if (chosen === q.correct) {
+        const tile = taskTiles[activeTaskIndex];
+        const key = `${tile.x},${tile.y}`;
+        completedTasks.add(key);
+        feedbackBox.className = 'feedback ok';
+        feedbackBox.textContent = `Goed gedaan. ${q.explanation}`;
+      } else {
+        mistakes += 1;
+        feedbackBox.className = 'feedback bad';
+        feedbackBox.textContent = `Niet goed. ${q.explanation}`;
+      }
+
+      updateStats();
+      renderMaze();
+      closeQuestionBtn.style.display = 'inline-block';
+    }
+
+    closeQuestionBtn.addEventListener('click', () => {
+      questionOverlay.classList.remove('show');
+      lockMovement = false;
+    });
+
+    function finishGame() {
+      gameFinished = true;
+      clearInterval(timerId);
+      updateStats();
+
+      let rating = '';
+      let medal = '';
+      if (mistakes === 0) {
+        rating = 'Perfect gespeeld';
+        medal = '🏆 Goud';
+      } else if (mistakes <= 2) {
+        rating = 'Heel sterk gespeeld';
+        medal = '🥇 Topscore';
+      } else if (mistakes <= 4) {
+        rating = 'Netjes gespeeld';
+        medal = '🥈 Sterke score';
+      } else {
+        rating = 'Uitgang gehaald, maar er is nog oefening nodig';
+        medal = '🥉 Uitdaging gehaald';
+      }
+
+      const score = Math.max(0, 100 - (mistakes * 12) - Math.floor(elapsedSeconds / 15));
+
+      infoContent.innerHTML = `
+        <h2>Je bent ontsnapt uit het doolhof</h2>
+        <div class="fireworks">🎆 🎉 ⚡ 🎆 🎉</div>
+        <p class="score-line">${medal} — ${rating}</p>
+        <div>
+          <span class="pill">Fouten: <strong>${mistakes}</strong></span>
+          <span class="pill">Klaar: <strong>${completedTasks.size}/${taskTiles.length}</strong></span>
+          <span class="pill">Tijd: <strong>${formatTime(elapsedSeconds)}</strong></span>
+          <span class="pill">Score: <strong>${score}</strong></span>
+        </div>
+        <p>Deze versie gebruikt de regel: <strong>haal de uitgang met zo weinig mogelijk fouten</strong>. Daardoor kun je in de klas goed vergelijken wie het slimst heeft gespeeld.</p>
+        <p>Laat leerlingen na afloop een screenshot maken van hun score. Dan kun je een top 3 maken.</p>
+        <div class="controls">
+          <button class="btn-primary" onclick="closeInfo(); initGame();">Nog een keer</button>
+          <button class="btn-dark" onclick="closeInfo();">Sluiten</button>
+        </div>
+      `;
+      infoOverlay.classList.add('show');
+    }
+
+    function closeInfo() {
+      infoOverlay.classList.remove('show');
+    }
+
+    window.closeInfo = closeInfo;
+
+    document.getElementById('startBtn').addEventListener('click', initGame);
+
+    document.getElementById('helpBtn').addEventListener('click', () => {
+      infoContent.innerHTML = `
+        <h2>Uitleg</h2>
+        <p>In dit spel loop je door een digitaal doolhof. Onderweg kom je opdrachten tegen over Word, computergebruik, mediawijsheid en digitale geletterdheid.</p>
+        <p><strong>Winnen:</strong> haal de uitgang met zo weinig mogelijk fouten.</p>
+        <p><strong>Bewegen:</strong> gebruik de pijltjestoetsen of W A S D.</p>
+        <p><strong>Vraagvakjes:</strong> blauwe vakjes geven opdrachten. Paarse vakjes zijn al afgerond.</p>
+        <p><strong>Uitgang:</strong> de groene tegel is de uitgang.</p>
+        <p><strong>Extra:</strong> ook tijd loopt mee, dus slim lopen helpt.</p>
+        <div class="controls">
+          <button class="btn-primary" onclick="closeInfo();">Begrepen</button>
+        </div>
+      `;
+      infoOverlay.classList.add('show');
+    });
+
+    document.getElementById('showTasksBtn').addEventListener('click', () => {
+      const categories = [...new Set(questions.map(q => q.category))]
+        .map(cat => `<li><strong>${cat}</strong></li>`)
+        .join('');
+      infoContent.innerHTML = `
+        <h2>Thema's in versie 2</h2>
+        <p>Deze versie bevat <strong>${questions.length} vragen</strong> verdeeld over deze onderdelen:</p>
+        <ul>${categories}</ul>
+        <p>De vragen zijn kort, praktisch en geschikt voor leerlingen uit het Praktijkonderwijs.</p>
+        <div class="controls">
+          <button class="btn-primary" onclick="closeInfo();">Sluiten</button>
+        </div>
+      `;
+      infoOverlay.classList.add('show');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase();
+      if (["arrowup","arrowdown","arrowleft","arrowright","w","a","s","d"].includes(key)) {
+        e.preventDefault();
+      }
+      if (key === 'arrowup' || key === 'w') move(0, -1);
+      if (key === 'arrowdown' || key === 's') move(0, 1);
+      if (key === 'arrowleft' || key === 'a') move(-1, 0);
+      if (key === 'arrowright' || key === 'd') move(1, 0);
+    }, { passive: false });
+
+    window.addEventListener('resize', renderMaze);
+
+    initGame();
+  </script>
+</body>
+</html>
